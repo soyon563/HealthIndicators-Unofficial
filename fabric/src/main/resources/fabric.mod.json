@@ -43,8 +43,8 @@
   "depends": {
     "fabricloader": ">=0.20.1",
     "fabric-api": "*",
-    "minecraft": "~26.3",
-    "architectury": ">=22.1.7",
+    "minecraft": "~26.4",
+    "architectury": ">=23.1.2",
     "yet_another_config_lib_v3": "*",
     "java": ">=25"
   }

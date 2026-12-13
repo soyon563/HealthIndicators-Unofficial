@@ -1,7 +1,7 @@
-# Health Indicators (Unofficial 26.3 Port)
+# Health Indicators (Unofficial 26.4 Port)
 
 This is an unofficial community port of Health Indicators for Minecraft Java
-Edition 26.3 on Fabric. It is not affiliated with or endorsed by the original
+Edition 26.4 on Fabric. It is not affiliated with or endorsed by the original
 author or project.
 
 All credit for the original mod goes to AdyTech99:
@@ -17,10 +17,10 @@ All credit for the original mod goes to AdyTech99:
 
 ## Installation
 
-1. Download the Minecraft 26.3 Fabric `.jar` from this repository's GitHub
+1. Download the Minecraft 26.4 Fabric `.jar` from this repository's GitHub
    Releases.
 2. Place the `.jar` in your `.minecraft/mods` folder.
-3. Launch Minecraft 26.3 with Fabric Loader installed.
+3. Launch Minecraft 26.4 with Fabric Loader installed.
 
 ## License
 
