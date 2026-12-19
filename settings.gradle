@@ -11,4 +11,6 @@ rootProject.name = 'healthindicators'
 
 include 'common'
 include 'fabric'
-include 'neoforge'
+if (providers.gradleProperty('enabled_platforms').getOrElse('fabric,neoforge').split(',').contains('neoforge')) {
+    include 'neoforge'
+}

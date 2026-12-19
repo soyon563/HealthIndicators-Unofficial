@@ -1,5 +1,6 @@
 package io.github.adytech99.healthindicators.fabric;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.adytech99.healthindicators.HealthIndicatorsCommon;
 import io.github.adytech99.healthindicators.RenderTracker;
 import io.github.adytech99.healthindicators.config.Config;
