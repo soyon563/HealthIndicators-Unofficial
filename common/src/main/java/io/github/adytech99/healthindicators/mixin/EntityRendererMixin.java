@@ -37,6 +37,7 @@ import static io.github.adytech99.healthindicators.enums.HeartTypeEnum.addHardco
 import static io.github.adytech99.healthindicators.enums.HeartTypeEnum.addStatusIcon;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.EnumMap;
 
 
 @Mixin(LivingEntityRenderer.class)
@@ -47,6 +48,50 @@ public abstract class EntityRendererMixin<T extends LivingEntity, S extends Livi
     @Unique private final Minecraft client = Minecraft.getInstance();
     @Unique private static final Identifier ICONS_TEXTURE = Identifier.fromNamespaceAndPath("minecraft", "textures/gui/icons.png");
     @Unique private static final java.util.WeakHashMap<LivingEntityRenderState, LivingEntity> ENTITY_MAP = new java.util.WeakHashMap<>();
+    @Unique private static final java.util.WeakHashMap<LivingEntity, HeartTextureCache> HEART_TEXTURE_CACHE = new java.util.WeakHashMap<>();
+
+    @Unique
+    private static final class HeartTextureCache {
+        private final EnumMap<HeartTypeEnum, Identifier> textures = new EnumMap<>(HeartTypeEnum.class);
+        private boolean useVanillaTextures;
+        private boolean showHeartEffects;
+        private boolean hardcore;
+        private String statusPrefix = "";
+    }
+
+    @Unique
+    private static Identifier getHeartTexture(LivingEntity livingEntity, HeartTypeEnum type) {
+        boolean useVanillaTextures = ModConfig.HANDLER.instance().use_vanilla_textures;
+        boolean showHeartEffects = ModConfig.HANDLER.instance().show_heart_effects;
+        boolean hardcore = livingEntity.level().getLevelData().isHardcore();
+        String statusPrefix = showHeartEffects ? addStatusIcon(livingEntity) : "";
+
+        HeartTextureCache cache = HEART_TEXTURE_CACHE.get(livingEntity);
+        if (cache == null) {
+            cache = new HeartTextureCache();
+            HEART_TEXTURE_CACHE.put(livingEntity, cache);
+        }
+        if (cache.useVanillaTextures != useVanillaTextures
+                || cache.showHeartEffects != showHeartEffects
+                || cache.hardcore != hardcore
+                || !cache.statusPrefix.equals(statusPrefix)) {
+            cache.useVanillaTextures = useVanillaTextures;
+            cache.showHeartEffects = showHeartEffects;
+            cache.hardcore = hardcore;
+            cache.statusPrefix = statusPrefix;
+            cache.textures.clear();
+        }
+
+        Identifier texture = cache.textures.get(type);
+        if (texture == null) {
+            String prefix = showHeartEffects ? statusPrefix + (hardcore ? "hardcore_" : "") : "";
+            texture = useVanillaTextures
+                    ? Identifier.fromNamespaceAndPath("healthindicators", "textures/gui/heart/" + prefix + type.icon + ".png")
+                    : Identifier.fromNamespaceAndPath("minecraft", "textures/gui/sprites/hud/heart/" + prefix + type.icon + ".png");
+            cache.textures.put(type, texture);
+        }
+        return texture;
+    }
     
     protected EntityRendererMixin(EntityRendererProvider.Context ctx) {
         super(ctx);
@@ -64,6 +109,18 @@ public abstract class EntityRendererMixin<T extends LivingEntity, S extends Livi
         LivingEntity livingEntity = ENTITY_MAP.get(livingEntityRenderState);
 
         if (livingEntity != null && (RenderTracker.isInUUIDS(livingEntity) || (Config.getOverrideAllFiltersEnabled() && !RenderTracker.isInvalid(livingEntity)))) {
+            if (!cameraRenderState.cullFrustum.isVisible(livingEntity.getBoundingBox())) {
+                return;
+            }
+            if (ModConfig.HANDLER.instance().within_distance
+                    && livingEntity.distanceToSqr(client.player) > (double) ModConfig.HANDLER.instance().distance * ModConfig.HANDLER.instance().distance) {
+                return;
+            }
+            if (!ModConfig.HANDLER.instance().show_through_walls
+                    && client.player != null
+                    && !livingEntity.hasLineOfSight(client.player)) {
+                return;
+            }
             if (Config.getHeartsRenderingEnabled() || Config.getOverrideAllFiltersEnabled()) {
                 if (ModConfig.HANDLER.instance().indicator_type == HealthDisplayTypeEnum.HEARTS)
                     renderHearts(livingEntity, livingEntityRenderState.bodyRot, 0, poseStack, submitNodeCollector);
@@ -132,17 +189,14 @@ public abstract class EntityRendererMixin<T extends LivingEntity, S extends Livi
                         matrixStack.translate(0.0D, 9.0F * 1.15F * scale, 0.0D);
                     }
                 }
-                matrixStack.mulPose(this.entityRenderDispatcher.camera.rotation());
+                matrixStack.rotateAround(this.entityRenderDispatcher.camera.rotation(), 0.0F, 0.0F, 0.0F);
                 matrixStack.scale(-scale, scale, scale);
                 matrixStack.translate(0, ModConfig.HANDLER.instance().display_offset, 0);
                 float x = maxX - (heart % heartsPerRow) * 8;
                 if (isDrawingEmpty == 0) {
                     // Create heart texture identifier
-                    String additionalIconEffects = "";
                     HeartTypeEnum type = HeartTypeEnum.EMPTY;
-                    Identifier heartTextureId = ModConfig.HANDLER.instance().use_vanilla_textures ?
-                            Identifier.fromNamespaceAndPath("healthindicators", "textures/gui/heart/" + additionalIconEffects + type.icon + ".png") :
-                            Identifier.fromNamespaceAndPath("minecraft", "textures/gui/sprites/hud/heart/" + additionalIconEffects + type.icon + ".png");
+                    Identifier heartTextureId = getHeartTexture(livingEntity, type);
                     // Get vertex consumer for this specific texture with appropriate render layer
                     RenderType renderLayer;
                     if (shouldRenderThroughWalls) {
@@ -175,13 +229,7 @@ public abstract class EntityRendererMixin<T extends LivingEntity, S extends Livi
                     }
                     if (type != HeartTypeEnum.EMPTY) {
                         // Create heart texture identifier with effects
-                        String additionalIconEffects = "";
-                        if(type != HeartTypeEnum.YELLOW_FULL && type != HeartTypeEnum.YELLOW_HALF && type != HeartTypeEnum.EMPTY && ModConfig.HANDLER.instance().show_heart_effects) {
-                            additionalIconEffects = (addStatusIcon(livingEntity) + addHardcoreIcon(livingEntity));
-                        }
-                        Identifier heartTextureId = ModConfig.HANDLER.instance().use_vanilla_textures ?
-                                Identifier.fromNamespaceAndPath("healthindicators", "textures/gui/heart/" + additionalIconEffects + type.icon + ".png") :
-                                Identifier.fromNamespaceAndPath("minecraft", "textures/gui/sprites/hud/heart/" + additionalIconEffects + type.icon + ".png");
+                        Identifier heartTextureId = getHeartTexture(livingEntity, type);
                         RenderType renderLayer;
                         if (shouldRenderThroughWalls) {
                             renderLayer = RenderTypes.textSeeThrough(heartTextureId);
@@ -218,7 +266,7 @@ public abstract class EntityRendererMixin<T extends LivingEntity, S extends Livi
                 matrixStack.translate(0.0D, 9.0F * 1.15F * scale, 0.0D);
             }
         }
-        matrixStack.mulPose(this.entityRenderDispatcher.camera.rotation());
+        matrixStack.rotateAround(this.entityRenderDispatcher.camera.rotation(), 0.0F, 0.0F, 0.0F);
         matrixStack.scale(scale, -scale, scale);
         matrixStack.translate(0, -ModConfig.HANDLER.instance().display_offset, 0);
         Font textRenderer = Minecraft.getInstance().font;
@@ -236,7 +284,7 @@ public abstract class EntityRendererMixin<T extends LivingEntity, S extends Livi
         matrixStack,
         x,
         0.0F,
-        Component.literal(healthText).getVisualOrderText(),
+        RenderUtils.getHealthTextVisual(livingEntity),
         ModConfig.HANDLER.instance().render_number_display_shadow,
         textLayerType,
         15728880,
@@ -285,7 +333,7 @@ public abstract class EntityRendererMixin<T extends LivingEntity, S extends Livi
                         matrixStack.translate(0.0D, 9.0F * 1.15F * scale, 0.0D);
                     }
                 }
-                matrixStack.mulPose(this.entityRenderDispatcher.camera.rotation());
+                matrixStack.rotateAround(this.entityRenderDispatcher.camera.rotation(), 0.0F, 0.0F, 0.0F);
                 matrixStack.scale(-scale, scale, scale);
                 matrixStack.translate(0, ModConfig.HANDLER.instance().display_offset, 0);
                 float x = maxX - (pointCount % pointsPerRow) * 8;

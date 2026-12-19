@@ -171,9 +171,7 @@ public class HudRenderer {
     }*/
 
     private static void drawHeart(GuiGraphicsExtractor context, HudHeartType type, int x, int y, boolean hardcore, boolean blinking, boolean half) {
-        //RenderSystem.enableBlend();
 //        context.drawGuiTexture(type.getTexture(hardcore, half, blinking), 50, 50, 9, 9);
-        //RenderSystem.disableBlend();
     }
 
     public static void drawNumberHealthGUIIndicator(LivingEntity livingEntity, Color textColor, int x, int y, boolean shadow, GuiGraphicsExtractor drawContext){

@@ -5,9 +5,80 @@ import io.github.adytech99.healthindicators.config.ModConfig;
 import io.github.adytech99.healthindicators.enums.ArmorTypeEnum;
 import io.github.adytech99.healthindicators.enums.HeartTypeEnum;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
+import java.util.WeakHashMap;
 
 public class RenderUtils {
+    private static final WeakHashMap<LivingEntity, HealthTextCache> HEALTH_TEXT_CACHE = new WeakHashMap<>();
+
+    private static final class HealthTextCache {
+        private float health;
+        private float maxHealth;
+        private float absorption;
+        private int decimalPlaces;
+        private boolean percentageBased;
+        private String text = "";
+        private Component component = Component.empty();
+        private FormattedCharSequence visualText = component.getVisualOrderText();
+    }
+
+    public static String getHealthText(LivingEntity livingEntity) {
+        return getHealthTextCache(livingEntity).text;
+    }
+
+    public static Component getHealthTextComponent(LivingEntity livingEntity) {
+        return getHealthTextCache(livingEntity).component;
+    }
+
+    public static FormattedCharSequence getHealthTextVisual(LivingEntity livingEntity) {
+        return getHealthTextCache(livingEntity).visualText;
+    }
+
+    private static HealthTextCache getHealthTextCache(LivingEntity livingEntity) {
+        HealthTextCache cache = HEALTH_TEXT_CACHE.get(livingEntity);
+        if (cache == null) {
+            cache = new HealthTextCache();
+            HEALTH_TEXT_CACHE.put(livingEntity, cache);
+        }
+
+        int decimalPlaces = ModConfig.HANDLER.instance().decimal_places;
+        boolean percentageBased = ModConfig.HANDLER.instance().percentage_based_health;
+        float health = livingEntity.getHealth();
+        float maxHealth = livingEntity.getMaxHealth();
+        float absorption = livingEntity.getAbsorptionAmount();
+        if (cache.health != health || cache.maxHealth != maxHealth || cache.absorption != absorption
+                || cache.decimalPlaces != decimalPlaces || cache.percentageBased != percentageBased) {
+            cache.health = health;
+            cache.maxHealth = maxHealth;
+            cache.absorption = absorption;
+            cache.decimalPlaces = decimalPlaces;
+            cache.percentageBased = percentageBased;
+            cache.text = buildHealthText(livingEntity);
+            cache.component = Component.literal(cache.text);
+            cache.visualText = cache.component.getVisualOrderText();
+        }
+        return cache;
+    }
+
+    private static String buildHealthText(LivingEntity livingEntity) {
+        int decimalPlaces = ModConfig.HANDLER.instance().decimal_places;
+        float health = livingEntity.getHealth();
+        float maxHealth = livingEntity.getMaxHealth();
+        float absorption = livingEntity.getAbsorptionAmount();
+
+        String healthStr = formatToDecimalPlaces(health + absorption, decimalPlaces);
+        String maxHealthStr = formatToDecimalPlaces(maxHealth, decimalPlaces);
+
+        if (ModConfig.HANDLER.instance().percentage_based_health) {
+            float percentage = ((health + absorption) / maxHealth) * 100;
+            String percentageStr = formatToDecimalPlaces(percentage, decimalPlaces);
+            return percentageStr + " %";
+        }
+        return healthStr + " / " + maxHealthStr;
+    }
+
     public static void drawHeart(Matrix4f model, VertexConsumer vertexConsumer, float x, HeartTypeEnum type, LivingEntity livingEntity) {
         drawHeart(model, vertexConsumer, x, type, livingEntity, 1.0F, 0.0);
     }
@@ -76,24 +147,6 @@ public class RenderUtils {
         vertexConsumer.addVertex(model, x - armorSize, 0F - armorSize, z).setUv(maxU, maxV).setLight(15728880).setColor(1.0F, 1.0F, 1.0F, opacity);
         vertexConsumer.addVertex(model, x - armorSize, 0F, z).setUv(maxU, minV).setLight(15728880).setColor(1.0F, 1.0F, 1.0F, opacity);
         vertexConsumer.addVertex(model, x, 0F, z).setUv(minU, minV).setLight(15728880).setColor(1.0F, 1.0F, 1.0F, opacity);
-    }
-
-    public static String getHealthText(LivingEntity livingEntity) {
-        int decimalPlaces = ModConfig.HANDLER.instance().decimal_places;
-        float health = livingEntity.getHealth();
-        float maxHealth = livingEntity.getMaxHealth();
-        float absorption = livingEntity.getAbsorptionAmount();
-
-        String healthStr = formatToDecimalPlaces(health + absorption, decimalPlaces);
-        String maxHealthStr = formatToDecimalPlaces(maxHealth, decimalPlaces);
-
-        if (ModConfig.HANDLER.instance().percentage_based_health) {
-            float percentage = ((health + absorption) / maxHealth) * 100;
-            String percentageStr = formatToDecimalPlaces(percentage, decimalPlaces);
-            return percentageStr + " %";
-        } else {
-            return healthStr + " / " + maxHealthStr;
-        }
     }
 
     private static String formatToDecimalPlaces(float value, int decimalPlaces) {
